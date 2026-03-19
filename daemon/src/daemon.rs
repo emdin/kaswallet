@@ -92,6 +92,7 @@ impl Daemon {
             address_manager.clone(),
             mass_calculator.clone(),
             address_prefix,
+            self.args.default_fee_rate,
         )));
         let sync_manager = Arc::new(SyncManager::new(
             kaspa_rpc_client.clone(),

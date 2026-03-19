@@ -43,6 +43,7 @@ pub struct TransactionGenerator {
     address_manager: Arc<Mutex<AddressManager>>,
     mass_calculator: Arc<MassCalculator>,
     address_prefix: AddressPrefix,
+    default_fee_rate_config: Option<f64>,
 
     signature_mass_per_input: u64,
 }
@@ -54,7 +55,16 @@ impl TransactionGenerator {
         address_manager: Arc<Mutex<AddressManager>>,
         mass_calculator: Arc<MassCalculator>,
         address_prefix: AddressPrefix,
+        default_fee_rate: Option<f64>,
     ) -> Self {
+        if let Some(rate) = default_fee_rate {
+            assert!(
+                rate >= MIN_FEE_RATE,
+                "default-fee-rate ({}) must be at least {} sompi/gram",
+                rate,
+                MIN_FEE_RATE
+            );
+        }
         let signature_mass_per_input =
             mass_calculator.calc_compute_mass_for_signature(keys.minimum_signatures);
         Self {
@@ -63,6 +73,7 @@ impl TransactionGenerator {
             address_manager,
             mass_calculator,
             address_prefix,
+            default_fee_rate_config: default_fee_rate,
             signature_mass_per_input,
         }
     }
@@ -728,7 +739,18 @@ impl TransactionGenerator {
             .get_fee_estimate()
             .await
             .to_wallet_result_internal()?;
-        Ok((fee_estimate.normal_buckets[0].feerate, SOMPI_PER_KASPA)) // Default to a bound of max 1 KAS as fee
+        match self.default_fee_rate_config {
+            Some(configured_rate) => {
+                // Use priority_bucket for highest inclusion guarantee
+                let network_rate = fee_estimate.priority_bucket.feerate;
+                let rate = f64::max(configured_rate, network_rate);
+                Ok((rate, u64::MAX)) // No max-fee cap when operator configured a rate
+            }
+            None => {
+                let network_rate = fee_estimate.normal_buckets[0].feerate;
+                Ok((network_rate, SOMPI_PER_KASPA)) // Default to a bound of max 1 KAS as fee
+            }
+        }
     }
 
     async fn calculate_fee_limits(

@@ -53,6 +53,12 @@ pub struct Args {
         hide = true
     )]
     pub sync_interval_millis: u64,
+
+    #[arg(
+        long,
+        help = "Default fee rate in sompi/gram (overrides network fee estimate when no fee policy is specified)"
+    )]
+    pub default_fee_rate: Option<f64>,
 }
 
 impl Default for Args {
@@ -71,6 +77,7 @@ impl Default for Args {
             #[cfg(debug_assertions)]
             enable_tokio_console: false,
             sync_interval_millis: 10,
+            default_fee_rate: None,
         }
     }
 }
